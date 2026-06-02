@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Only Myself (ব্যক্তিগত তথ্য - Secure Personal Data Vault)</title>
+  
+  <!-- Tailwind CSS Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- CryptoJS for AES-256 (Decryption/Encryption in Browser) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  
+  <!-- Font Setup -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fira+Mono&display=swap" rel="stylesheet">
+  
+  <script>
+    // Tailwind Custom Theme Config to match main application exactly
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['Fira Mono', 'monospace'],
+          },
+          colors: {
+            vault: {
+              bg: '#FAF9F6',
+              sidebar: '#F4F3EE',
+              border: '#E5E3DC',
+              accent: '#D97706',
+              text: '#2C2A24',
+              muted: '#7C7A72',
+              paper: '#FFFFFF'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #FAF9F6;
+      color: #2C2A24;
+      user-select: none;
+    }
+    .notepad-shadow {
+      box-shadow: 0 4px 20px -2px rgba(130, 127, 117, 0.12), 0 2px 8px -1px rgba(130, 127, 117, 0.08);
+    }
+    .select-text {
+      user-select: text !important;
+    }
+    /* Notepad vintage ruled lines look */
+    .ruled-paper {
+      background-color: #FEFDF6 !important;
+      background-image: linear-gradient(#e5e1cc 1.2px, transparent 1.2px);
+      background-size: 100% 2rem;
+      line-height: 2rem !important;
+      position: relative;
+    }
+    /* Perfect red notebook margin border */
+    .ruled-paper::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 2.5rem;
+      width: 1.5px;
+      background-color: rgba(239, 68, 68, 0.35); /* Elegant light-red split line */
+      z-index: 10;
+      pointer-events: none;
+    }
+    /* Clean custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F4F3EE;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D1CFBF;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A8A695;
+    }
+  </style>
+</head>
+<body class="bg-vault-bg text-vault-text min-h-screen overflow-hidden">
+  
+  <!-- Mounting Point for standalone React component -->
+  <div id="root"></div>
+
+  <!-- React 18 Development CDNs -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <!-- Babel Standalone to compile JSX on the fly -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- React Application Logic -->
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Premium UI Icons
+    function LockIcon({ className = "w-5 h-5" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      );
+    }
+
+    function UnlockIcon({ className = "w-5 h-5" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+        </svg>
+      );
+    }
+
+    function PlusIcon({ className = "w-4 h-4" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12h14"/><path d="M12 5v14"/>
+        </svg>
+      );
+    }
+
+    function TrashIcon({ className = "w-4 h-4" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+        </svg>
+      );
+    }
+
+    function LogOutIcon({ className = "w-4 h-4" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
+        </svg>
+      );
+    }
+
+    function SearchIcon({ className = "w-4 h-4" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+      );
+    }
+
+    function FileTextIcon({ className = "w-5 h-5" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+        </svg>
+      );
+    }
+
+    function EditIcon({ className = "w-4 h-4" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+      );
+    }
+
+    function ClockIcon({ className = "w-4 h-4" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+      );
+    }
+
+    function CheckIcon({ className = "w-4 h-4" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 6 9 17l-5-5"/>
+        </svg>
+      );
+    }
+
+    function EyeIcon({ className = "w-4 h-4" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+      );
+    }
+
+    function EyeOffIcon({ className = "w-4 h-4" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.52 13.52 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>
+        </svg>
+      );
+    }
+
+    function MenuIcon({ className = "w-5 h-5" }) {
+      return (
+        <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>
+        </svg>
+      );
+    }
+
+    // Encryption/Decryption client helpers
+    function encryptText(data, key) {
+      return CryptoJS.AES.encrypt(data, key).toString();
+    }
+
+    function decryptText(ciphertext, key) {
+      try {
+        const bytes = CryptoJS.AES.decrypt(ciphertext, key);
+        return bytes.toString(CryptoJS.enc.Utf8);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function App() {
+      const [loading, setLoading] = useState(true);
+      const [rawPayload, setRawPayload] = useState("[]");
+      const [isLoggedIn, setIsLoggedIn] = useState(false);
+      const [sessionKey, setSessionKey] = useState("");
+      const [userEmail] = useState("prince6652@gmail.com");
+      
+      const [items, setItems] = useState([]);
+      const [searchQuery, setSearchQuery] = useState("");
+      const [selectedItemId, setSelectedItemId] = useState(null);
+      const [isEditing, setIsEditing] = useState(false);
+      const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(true);
+
+      // Master password inputs
+      const [password, setPassword] = useState("");
+      const [showPassword, setShowPassword] = useState(false);
+      const [error, setError] = useState("");
+
+      // Editor inputs
+      const [noteTitle, setNoteTitle] = useState("");
+      const [noteContent, setNoteContent] = useState("");
+
+      // Direct communication with GAS backend via native google.script.run
+      useEffect(() => {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler((text) => {
+              setRawPayload(text || "[]");
+              setLoading(false);
+            })
+            .withFailureHandler((err) => {
+              console.error("ড্রাইভ লোড ত্রুটি:", err);
+              var errMsg = "অজানা ত্রুটি";
+              if (err) {
+                if (typeof err === 'string') errMsg = err;
+                else if (err.message) errMsg = err.message;
+                else errMsg = JSON.stringify(err);
+              }
+              setError("গুগল ড্রাইভ লেভেল কানেকশন বা অথোরাইজেশন অনুমোদন পাওয়া যায়নি। সমস্যা: " + errMsg);
+              setLoading(false);
+            })
+            .readDataFile();
+        } else {
+          // Fallback mockup for direct HTML browser inspection (saves to local localStorage)
+          const localBackup = localStorage.getItem("gas_vault_mock_data") || "[]";
+          setRawPayload(localBackup);
+          setLoading(false);
+        }
+      }, []);
+
+      const handleUnlock = (e) => {
+        e.preventDefault();
+        setError("");
+
+        if (!password) {
+          setError("অনুগ্রহ করে মাস্টার পাসওয়ার্ড টাইপ করুন।");
+          return;
+        }
+
+        // Parse list entries
+        try {
+          const parsedRaw = JSON.parse(rawPayload);
+          
+          if (!Array.isArray(parsedRaw)) {
+            throw new Error("Invalid structure");
+          }
+
+          if (parsedRaw.length === 0) {
+            // First run, empty file is successfully unlocked
+            setItems([]);
+            setSessionKey(password);
+            setIsLoggedIn(true);
+            return;
+          }
+
+          // Test decryption on the first items to verify the password is correct
+          const firstItem = parsedRaw[0];
+          const testDecrypt = decryptText(firstItem.content, password);
+          
+          if (testDecrypt === null) {
+            setError("ভুল মাস্টার পাসওয়ার্ড! অনুগ্রহ করে পুনরায় ড্রাইভে সংরক্ষিত পাসওয়ার্ড ইনপুট দিন।");
+            return;
+          }
+
+          // Decrypt was successful, unlock session!
+          setSessionKey(password);
+          setItems(parsedRaw);
+          setIsLoggedIn(true);
+        } catch (err) {
+          setError("ড্রাইভের ডেটা অবজেক্ট স্ট্রাকচার বা পাসওয়ার্ড বিকৃত দেখাচ্ছে। ট্রাই করুন।");
+        }
+      };
+
+      const handleSave = (e) => {
+        if (e) e.preventDefault();
+        setError("");
+
+        if (!noteTitle.trim()) {
+          alert("শিরোনাম লেখা আবশ্যক!");
+          return;
+        }
+
+        const payloadText = JSON.stringify({
+          title: noteTitle,
+          content: noteContent
+        });
+
+        // Encrypt with our private master password
+        const encryptedContent = encryptText(payloadText, sessionKey);
+
+        const isEditMode = selectedItemId !== null;
+        let updatedItems = [];
+
+        if (isEditMode) {
+          updatedItems = items.map(item => {
+            if (item.id === selectedItemId) {
+              return {
+                ...item,
+                title: '[Secure-Notepad]',
+                content: encryptedContent,
+              };
+            }
+            return item;
+          });
+        } else {
+          const newId = items.length > 0 ? Math.max(...items.map(i => i.id || 0)) + 1 : 1;
+          const newItem = {
+            id: newId,
+            title: '[Secure-Notepad]',
+            content: encryptedContent,
+            created_at: new Date().toISOString()
+          };
+          updatedItems = [newItem, ...items];
+        }
+
+        // Send encrypted list to server/GAS for storage
+        setLoading(true);
+        const dataStr = JSON.stringify(updatedItems);
+        
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(() => {
+              setItems(updatedItems);
+              setRawPayload(dataStr);
+              setNoteTitle("");
+              setNoteContent("");
+              setIsEditing(false);
+              setLoading(false);
+              if (!isEditMode && updatedItems.length > 0) {
+                setSelectedItemId(updatedItems[0].id);
+              }
+              // Automatically collapse drawer on mobile to view note on save
+              if (window.innerWidth < 640) {
+                setIsMobileDrawerOpen(false);
+              }
+            })
+            .withFailureHandler((err) => {
+              console.error("Save error details:", err);
+              var details = "অজানা ত্রুটি";
+              if (err) {
+                if (typeof err === 'string') details = err;
+                else if (err.message) details = err.message;
+                else details = JSON.stringify(err);
+              }
+              alert("❌ গুগল ড্রাইভে ডাটা সংরক্ষণ করা সম্ভব হয়নি!\n\nসমস্যা: " + details + "\n\nপরামর্শ: অনুগ্রহ করে নিশ্চিত করুন যে ওনার ড্রাইভ পারমিশন সেশন ব্লক হয়নি বা অথোরাইজেশন অনুমোদন দেওয়া আছে।");
+              setLoading(false);
+            })
+            .writeDataFile(dataStr);
+        } else {
+          // LocalStorage fallback mock
+          localStorage.setItem("gas_vault_mock_data", dataStr);
+          setItems(updatedItems);
+          setRawPayload(dataStr);
+          setNoteTitle("");
+          setNoteContent("");
+          setIsEditing(false);
+          setLoading(false);
+          if (!isEditMode && updatedItems.length > 0) {
+            setSelectedItemId(updatedItems[0].id);
+          }
+        }
+      };
+
+      const handleDelete = (id, event) => {
+        if (event) event.stopPropagation();
+        if (!confirm("আপনি কি নিশ্চিতভাবে এই নোটটি মুছে ফেলতে চান?")) return;
+
+        const updated = items.filter(item => item.id !== id);
+        setLoading(true);
+        const dataStr = JSON.stringify(updated);
+
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(() => {
+              setItems(updated);
+              setRawPayload(dataStr);
+              setLoading(false);
+              if (selectedItemId === id) {
+                setSelectedItemId(null);
+                setIsEditing(false);
+              }
+            })
+            .withFailureHandler((err) => {
+              console.error("Delete error details:", err);
+              var details = "অজানা ত্রুটি";
+              if (err) {
+                if (typeof err === 'string') details = err;
+                else if (err.message) details = err.message;
+                else details = JSON.stringify(err);
+              }
+              alert("❌ নোট মুছা সম্ভব হয়নি। সমস্যা: " + details);
+              setLoading(false);
+            })
+            .writeDataFile(dataStr);
+        } else {
+          localStorage.setItem("gas_vault_mock_data", dataStr);
+          setItems(updated);
+          setRawPayload(dataStr);
+          setLoading(false);
+          if (selectedItemId === id) {
+            setSelectedItemId(null);
+            setIsEditing(false);
+          }
+        }
+      };
+
+      const handleLogout = () => {
+        setIsLoggedIn(false);
+        setSessionKey("");
+        setSelectedItemId(null);
+        setIsEditing(false);
+        setPassword("");
+      };
+
+      // Map raw items and decrypt on the fly
+      const decryptedNotes = items.map(item => {
+        const decryptedStr = decryptText(item.content, sessionKey);
+        if (!decryptedStr) {
+          return {
+            id: item.id,
+            title: "🔒 অবরুদ্ধ সংবেদনশীল ডেটা",
+            content: "ডিক্রিপশন ব্যর্থ হয়েছে। সঠিক পাসওয়ার্ড প্রয়োজন।",
+            created_at: item.created_at,
+            error: true
+          };
+        }
+        try {
+          const parsed = JSON.parse(decryptedStr);
+          return {
+            id: item.id,
+            title: parsed.title || "শিরোনামহীন নোট",
+            content: parsed.content || "",
+            created_at: item.created_at,
+            error: false
+          };
+        } catch {
+          return {
+            id: item.id,
+            title: "🔒 অবরুদ্ধ সংবেদনশীল ডেটা",
+            content: "ডিক্রিপশন সফল তবে ডেটা বিন্যাস অসঙ্গতিপূর্ণ।",
+            created_at: item.created_at,
+            error: true
+          };
+        }
+      });
+
+      const filteredNotes = decryptedNotes.filter(n => {
+        const q = searchQuery.toLowerCase();
+        return n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q);
+      });
+
+      const activeNote = decryptedNotes.find(n => n.id === selectedItemId);
+
+      // Welcome/Unlock Interface Screen
+      if (!isLoggedIn) {
+        return (
+          <div className="min-h-screen flex items-center justify-center p-4">
+            <div className="max-w-md w-full bg-white rounded-2xl border border-vault-border p-8 notepad-shadow md:mt-[-50px]">
+              <div className="text-center mb-8">
+                <div className="w-14 h-14 bg-amber-50 rounded-2xl border border-amber-200/50 flex items-center justify-center mx-auto mb-4 text-vault-accent">
+                  {loading ? (
+                    <div className="w-6 h-6 border-2 border-vault-accent border-b-transparent rounded-full animate-spin"></div>
+                  ) : (
+                    <UnlockIcon className="w-6 h-6 stroke-[2] text-amber-600" />
+                  )}
+                </div>
+                <h1 className="text-2xl font-bold tracking-tight text-[#1E1D1A]">ব্যক্তিগত ভল্ট</h1>
+                <p className="text-xs text-vault-muted mt-1.5 flex items-center justify-center gap-1.5 font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-600 animate-pulse"></span> 
+                  Active Account: {userEmail}
+                </p>
+              </div>
+
+              <form onSubmit={handleUnlock} className="space-y-4">
+                <div>
+                  <label className="text-[11px] font-bold text-[#6B6960] uppercase tracking-wide mb-1.5 block font-mono">মাস্টার পাসওয়ার্ড লিখুন</label>
+                  <div className="relative">
+                    <input 
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-[#FAF9F6] border border-vault-border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-vault-accent/40 focus:border-vault-accent text-[#2C2A24]"
+                      placeholder="মাস্টার পাসওয়ার্ড লিখুন..."
+                      autoFocus
+                      required
+                    />
+                    <button 
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-vault-muted hover:text-vault-text"
+                    >
+                      {showPassword ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="text-xs text-red-700 bg-red-50 border border-red-200/50 p-3 rounded-lg leading-relaxed select-text font-medium">
+                    ⚠️ {error}
+                  </div>
+                )}
+
+                <button 
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-vault-accent text-white font-semibold py-3.5 px-4 rounded-xl hover:bg-amber-700 transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer text-sm"
+                >
+                  {loading ? "লোডিং হচ্ছে..." : "ভল্ট আনলক করুন"}
+                </button>
+              </form>
+
+              <div className="mt-8 pt-6 border-t border-[#F2F1EC] text-center">
+                <span className="text-[10px] text-[#A3A199] font-mono tracking-widest uppercase">AES-256 CLIENT-SIDE ENCRYPTION</span>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // Authenticated Content Screen (High Integrity ruled Notepad layout)
+      return (
+        <div className="flex flex-col h-screen bg-vault-bg text-vault-text overflow-hidden font-sans">
+          
+          {/* Main Visual Header focusing entirely on 'Only Myself (ব্যক্তিগত তথ্য)' */}
+          <header className="bg-white border-b border-vault-border px-6 py-4 flex items-center justify-between shrink-0 notepad-shadow z-30">
+            <div className="flex items-center gap-3">
+              {/* Dynamic Drawer Toggle on mobile screens/tabs */}
+              <button 
+                onClick={() => setIsMobileDrawerOpen(!isMobileDrawerOpen)}
+                className="p-2 sm:hidden rounded-lg border border-vault-border hover:bg-vault-sidebar text-vault-muted select-none transition-colors"
+                title="নোট তালিকা প্রদর্শন"
+              >
+                <MenuIcon className="w-5 h-5" />
+              </button>
+
+              <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200/50 flex items-center justify-center text-vault-accent shrink-0">
+                <LockIcon className="w-4 h-4 text-amber-600" />
+              </div>
+              <div>
+                <h1 className="text-sm sm:text-base font-bold text-[#1E1D1A] tracking-tight">Only Myself (ব্যক্তিগত তথ্য)</h1>
+                <p className="text-[10px] text-vault-muted font-medium leading-none mt-0.5 hidden xs:block">AES-256 ব্রাউজারে সম্পূর্ণ এনক্রিপ্ট হয়ে ড্রাইভ ফাইলে সেভ হয়</p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-3">
+              <span className="hidden md:inline-block font-mono text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-100/60 px-2 py-0.5 rounded">ONLINE</span>
+              <div className="flex flex-col items-end text-right">
+                <div className="text-[9px] text-[#A3A199] font-bold uppercase tracking-wide leading-none">লগইন আইডি</div>
+                <span className="text-xs font-mono font-bold text-[#1E1D1A]" style={{ fontSize: '11px' }}>{userEmail}</span>
+              </div>
+              <div className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse shadow-[0_0_8px_rgba(34,197,94,0.6)]"></div>
+            </div>
+          </header>
+
+          <div className="flex flex-1 overflow-hidden relative">
+            
+            {/* Sidebar Notes Master List Drawer (Mobile slideable or desktop fixed) */}
+            <aside className={`
+              ${isMobileDrawerOpen ? 'translate-x-0' : '-translate-x-full sm:translate-x-0'} 
+              transition-transform duration-300 ease-out 
+              w-full sm:w-80 bg-vault-sidebar border-r border-vault-border flex flex-col shrink-0 
+              absolute sm:relative z-20 top-0 bottom-0 left-0 h-full
+            `}>
+              <div className="p-4 border-b border-vault-border shrink-0">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2.5 h-2.5 rounded-full bg-green-600 animate-pulse"></div>
+                    <span className="text-[10px] font-bold text-green-800 uppercase tracking-wider">ভল্ট সেশন চালু</span>
+                  </div>
+                  <button 
+                    onClick={handleLogout}
+                    className="p-1 px-2 border border-vault-border rounded-lg bg-white hover:bg-[#FAF9F6] text-red-600 text-xs font-semibold flex items-center gap-1 transition-all"
+                  >
+                    <LogOutIcon className="w-3 h-3" /> লক করুন
+                  </button>
+                </div>
+
+                <div className="bg-white rounded-xl p-3 border border-vault-border notepad-shadow flex items-start gap-2.5">
+                  <div className="bg-amber-50 p-2 rounded-lg text-vault-accent select-none">
+                    <UnlockIcon className="w-4 h-4 text-amber-600" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[9px] text-vault-muted font-bold block uppercase leading-none">মালিক এক্সেস</span>
+                    <span className="text-xs font-mono font-bold truncate text-[#1E1D1A] block mt-1">{userEmail}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sidebar Action Buttons & Search */}
+              <div className="p-4 space-y-3 shrink-0">
+                <button 
+                  onClick={() => { 
+                    setSelectedItemId(null); 
+                    setNoteTitle(""); 
+                    setNoteContent(""); 
+                    setIsEditing(true); 
+                    if (window.innerWidth < 640) {
+                      setIsMobileDrawerOpen(false); // Clean overlay view collapse
+                    }
+                  }}
+                  className="w-full bg-vault-accent text-white font-semibold py-3 px-4 rounded-xl hover:bg-amber-700 transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer text-sm"
+                >
+                  <PlusIcon className="w-4 h-4 text-white" /> নতুন নোট লিখুন
+                </button>
+
+                <div className="relative">
+                  <SearchIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 text-vault-muted" />
+                  <input 
+                    type="text" 
+                    placeholder="নোট খুঁজুন..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full bg-white border border-vault-border rounded-xl pl-9 pr-4 py-2.5 text-xs text-vault-text focus:outline-none focus:ring-1 focus:ring-vault-accent/30 focus:border-vault-accent transition-all placeholder-vault-muted"
+                  />
+                </div>
+              </div>
+
+              {/* Secure Notes List Items with responsive tap actions */}
+              <div className="flex-1 overflow-y-auto px-2 pb-4 space-y-1.5">
+                {filteredNotes.length === 0 ? (
+                  <div className="text-center py-12 text-vault-muted text-xs italic px-4">
+                    কোনো সুরক্ষিত নোট পাওয়া যায়নি।
+                  </div>
+                ) : (
+                  filteredNotes.map((note) => {
+                    const isSelected = selectedItemId === note.id;
+                    return (
+                      <div 
+                        key={note.id}
+                        onClick={() => { 
+                          setSelectedItemId(note.id); 
+                          setIsEditing(false); 
+                          if (window.innerWidth < 640) {
+                            setIsMobileDrawerOpen(false); // Collapse list automatically on tap inside small viewports
+                          }
+                        }}
+                        className={`group mx-2 p-3.5 rounded-xl cursor-pointer transition-all border ${
+                          isSelected 
+                            ? 'bg-white border-vault-accent ring-1 ring-vault-accent/20 text-[#1E1D1A]' 
+                            : 'border-transparent hover:bg-white hover:border-vault-border bg-transparent text-vault-text'
+                        }`}
+                      >
+                        <div className="flex justify-between items-start gap-2">
+                          <h3 className={`font-bold text-xs truncate flex-1 ${isSelected ? 'text-amber-800' : 'text-[#302F2B]'}`}>
+                            {note.title}
+                          </h3>
+                          <button 
+                            onClick={(e) => handleDelete(note.id, e)}
+                            className="p-1 hover:text-red-700 transition-all text-vault-muted rounded shrink-0"
+                            title="মুছে ফেলুন"
+                          >
+                            <TrashIcon className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-vault-muted line-clamp-2 mt-1 leading-normal selection:bg-amber-140">
+                          {note.content}
+                        </p>
+                        <div className="flex items-center justify-between mt-3 pt-2 border-t border-[#F2F1EC] text-[10px] text-vault-muted font-mono leading-none">
+                          <span className="flex items-center gap-1">
+                            <ClockIcon className="w-2.5 h-2.5" />
+                            {new Date(note.created_at).toLocaleDateString('bn-BD', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric'
+                            })}
+                          </span>
+                          {!note.error && (
+                            <span className="text-[9px] text-green-700 font-bold tracking-wider">AES-256</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Sidebar bottom records indicator */}
+              <div className="p-4 bg-white border-t border-vault-border flex items-center justify-between text-[10px] text-vault-muted font-mono">
+                <span>মোট: {items.length} টি রেকর্ড</span>
+                <span className="flex items-center gap-1 text-green-700 font-bold uppercase tracking-wide">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-600 shadow-[0_0_8px_green]"></span> সুরক্ষাবস্থা: সক্রিয়
+                </span>
+              </div>
+            </aside>
+
+            {/* Note Editor or Reader Container Notebook Paper Sheet */}
+            <main className="flex-1 overflow-auto flex flex-col bg-[#FAF9F6] p-4 sm:p-6 lg:p-10 min-w-0 z-10 select-text">
+              <div className="max-w-3xl w-full mx-auto flex-1 flex flex-col">
+                
+                {isEditing ? (
+                  // Editor form styled beautifully like an active notepad
+                  <form onSubmit={handleSave} className="flex-1 flex flex-col bg-white rounded-2xl border border-vault-border p-5 sm:p-6 lg:p-8 notepad-shadow relative overflow-hidden">
+                    <div className="absolute top-0 left-0 right-0 h-1.5 bg-vault-accent"></div>
+                    
+                    <div className="flex justify-between items-center pb-4 mb-6 border-b border-[#F2F1EC] shrink-0">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-vault-accent uppercase tracking-wider">
+                        📝 {selectedItemId ? 'সুরক্ষিত নোট সম্পাদনা' : 'নতুন সুরক্ষিত নোট তৈরি'}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button 
+                          type="button" 
+                          onClick={() => { setIsEditing(false); if (!selectedItemId) setSelectedItemId(null); }}
+                          className="px-4 py-2 text-xs border border-vault-border rounded-xl hover:bg-[#FAF9F6] font-semibold text-[#6B6960] transition-colors"
+                        >
+                          বাতিল
+                        </button>
+                        <button 
+                          type="submit"
+                          className="px-4 py-2 text-xs bg-vault-accent text-white font-bold rounded-xl hover:bg-amber-700 shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <CheckIcon className="w-3.5 h-3.5 text-white" /> সংরক্ষণ করুন
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mb-4">
+                      <input 
+                        type="text" 
+                        placeholder="নোটের শিরোনাম বা টাইটেল লিখুন..."
+                        value={noteTitle}
+                        onChange={(e) => setNoteTitle(e.target.value)}
+                        className="w-full text-lg sm:text-xl font-bold border-b border-[#F2F1EC] pb-3 focus:outline-none focus:border-vault-accent text-[#1E1D1A] placeholder-[#BEBCB2]"
+                        required
+                        autoFocus
+                      />
+                    </div>
+
+                    {/* Highly requested Mobile Notepad ruiling editor design */}
+                    <div className="flex-1 relative rounded-xl border border-[#F2F1EC] overflow-hidden">
+                      <textarea 
+                        placeholder="আপনার ব্যক্তিগত, অত্যন্ত সংবেদনশীল তথ্য বা বিবরণ এখানে লিখুন। সেভ বাটনে ক্লিক করার আগেই ব্রাউজারের ভেতর এই লেখা ক্লায়েন্ট-সাইড মেমোরিতে সম্পূর্ণরূপে AES-256 এনক্রিপ্ট হয়ে ড্রাইভে প্রেরিত হবে..."
+                        value={noteContent}
+                        onChange={(e) => setNoteContent(e.target.value)}
+                        className="w-full h-full min-h-[300px] p-6 text-sm sm:text-base leading-8 resize-none focus:outline-none text-[#2C2A24] placeholder-vault-muted select-text ruled-paper pl-14 font-medium"
+                        required
+                      />
+                    </div>
+                  </form>
+                ) : activeNote ? (
+                  // Read Content Interface View styled as a vintage ruled spiral journal page
+                  <div className="flex-1 flex flex-col bg-white rounded-2xl border border-vault-border p-5 sm:p-6 lg:p-10 notepad-shadow relative overflow-hidden">
+                    <div className="absolute top-0 left-0 right-0 h-1.5 bg-amber-500/20"></div>
+                    <div className="flex justify-between items-center pb-4 mb-6 border-b border-[#F2F1EC] shrink-0 text-xs text-vault-muted">
+                      <div className="flex items-center gap-1">
+                        <ClockIcon className="w-3.5 h-3.5" />
+                        তৈরি: {new Date(activeNote.created_at).toLocaleString('bn-BD', {
+                          hour12: true, hour: 'numeric', minute: 'numeric',
+                          day: 'numeric', month: 'long', year: 'numeric'
+                        })}
+                      </div>
+                      <div>
+                        {!activeNote.error && (
+                          <button 
+                            onClick={() => { setNoteTitle(activeNote.title); setNoteContent(activeNote.content); setIsEditing(true); }}
+                            className="px-4 py-2 border border-vault-border rounded-xl hover:bg-[#FAF9F6] text-[#423E37] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <EditIcon className="w-3.5 h-3.5 text-[#423E37]" /> নোট পরিবর্তন করুন
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="select-text pl-12 pr-4">
+                      <h1 className="text-xl sm:text-2xl font-black text-[#1E1D1A] tracking-tight mb-2 leading-tight">
+                        {activeNote.title}
+                      </h1>
+                    </div>
+                    
+                    <div className="h-[1.5px] bg-vault-accent/20 w-16 mb-6 ml-12"></div>
+
+                    {/* Ruled Yellow Mobile Notepad Lines to host active text displays */}
+                    <div className="flex-1 overflow-auto rounded-xl relative border border-[#EBEAE5]">
+                      <div className="w-full h-full p-6 ruled-paper pl-14 select-text">
+                        <p className="text-sm sm:text-base leading-8 text-[#2E2C28] whitespace-pre-wrap font-medium break-words">
+                          {activeNote.content}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-[#F2F1EC] flex justify-between items-center text-[10px] text-vault-muted select-none">
+                      <span>রেকর্ড আইডি: #{activeNote.id}</span>
+                      <span className="font-mono uppercase font-bold text-vault-accent bg-amber-50 px-2 py-0.5 rounded border border-amber-200/50">
+                        AES-256 Client-Side Decrypted
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  // Cozy Empty State inside sheets container
+                  <div className="flex-1 flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-[#E5E3DC] rounded-2xl bg-white/20">
+                    <div className="w-14 h-14 bg-white border border-vault-border rounded-2xl flex items-center justify-center mb-4 text-vault-muted notepad-shadow">
+                      <FileTextIcon className="w-6 h-6 text-vault-muted" />
+                    </div>
+                    <h3 className="text-base font-bold text-[#1E1D1A] mb-1">কোনো নোট সিলেক্ট করা নেই</h3>
+                    <p className="text-xs text-vault-muted max-w-xs mx-auto leading-relaxed">
+                      বামদিকের তালিকা থেকে যেকোনো সুরক্ষিত নোট নির্বাচন করুন অথবা একটি নতুন নোট তৈরি করতে শুরু করুন।
+                    </p>
+                    <button 
+                      onClick={() => { setSelectedItemId(null); setNoteTitle(""); setNoteContent(""); setIsEditing(true); }}
+                      className="mt-4 px-4 py-2 text-xs bg-vault-accent text-white font-bold rounded-xl hover:bg-amber-700 transition-colors cursor-pointer"
+                    >
+                      ➕ নতুন নোট লিখুন
+                    </button>
+                  </div>
+                )}
+              </div>
+            </main>
+          </div>
+        </div>
+      );
+    }
+
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+</body>
+</html>

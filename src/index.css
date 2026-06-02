@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Helvetica Neue", Arial, ui-sans-serif, system-ui, sans-serif;
+  --color-vault-bg: #FAF9F6;
+  --color-vault-sidebar: #F4F3EE;
+  --color-vault-border: #E5E3DC;
+  --color-vault-accent: #D97706;
+  --color-vault-success: #15803d;
+  --color-vault-muted: #7C7A72;
+  --color-vault-text: #2C2A24;
+  --color-vault-paper: #FFFFFF;
+}
+
+@layer base {
+  body {
+    @apply bg-vault-bg text-vault-text font-sans selection:bg-amber-100 selection:text-amber-900;
+  }
+}
+
+.notepad-shadow {
+  box-shadow: 0 4px 20px -2px rgba(130, 127, 117, 0.12), 0 2px 8px -1px rgba(130, 127, 117, 0.08);
+}
+
+.notebook-paper-lines {
+  background-image: linear-gradient(#e5e3dc 1px, transparent 1px);
+  background-size: 100% 2rem;
+}
